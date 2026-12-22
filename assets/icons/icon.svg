@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#04141f"/>
+      <stop offset="1" stop-color="#1a0f45"/>
+    </linearGradient>
+    <radialGradient id="ga" cx="0.24" cy="0.22" r="0.62">
+      <stop offset="0" stop-color="#20c9bc" stop-opacity="0.72"/>
+      <stop offset="1" stop-color="#20c9bc" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gv" cx="0.8" cy="0.82" r="0.66">
+      <stop offset="0" stop-color="#6b4dff" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#6b4dff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="disc" x1="0.1" y1="0.05" x2="0.9" y2="0.95">
+      <stop offset="0" stop-color="#7ff6e2"/>
+      <stop offset="0.5" stop-color="#68efd8"/>
+      <stop offset="1" stop-color="#8d7bff"/>
+    </linearGradient>
+    <radialGradient id="sheen" cx="0.3" cy="0.24" r="0.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.62"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="round"><rect x="6" y="6" width="500" height="500" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <rect width="512" height="512" fill="url(#ga)"/>
+    <rect width="512" height="512" fill="url(#gv)"/>
+  </g>
+  <circle cx="256" cy="261" r="194" fill="none" stroke="#9ef8ea" stroke-opacity="0.36" stroke-width="7"/>
+  <circle cx="256" cy="261" r="230" fill="none" stroke="#b3fff1" stroke-opacity="0.2" stroke-width="5"/>
+  <circle cx="256" cy="274" r="140" fill="#020a12" fill-opacity="0.4"/>
+  <circle cx="256" cy="256" r="140" fill="url(#disc)"/>
+  <circle cx="256" cy="256" r="140" fill="url(#sheen)"/>
+  <circle cx="256" cy="256" r="140" fill="none" stroke="#ffffff" stroke-opacity="0.34" stroke-width="5"/>
+  <path d="M217 196 L322 256 L217 316 Z" fill="#03101a"/>
+</svg>

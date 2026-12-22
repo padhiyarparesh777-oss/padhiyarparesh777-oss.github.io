@@ -1,0 +1,184 @@
+/* Reet Music — motion */
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(12px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toast-out {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes rise-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ink-ripple {
+  0% {
+    opacity: 0.5;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+.view > * {
+  animation: rise-in 0.5s var(--ease-out) both;
+}
+
+.view > *:nth-child(2) {
+  animation-delay: 0.04s;
+}
+
+.view > *:nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+.view > *:nth-child(4) {
+  animation-delay: 0.12s;
+}
+
+.view > *:nth-child(5) {
+  animation-delay: 0.16s;
+}
+
+.view > *:nth-child(6) {
+  animation-delay: 0.2s;
+}
+
+.hero-card {
+  animation: rise-in 0.6s var(--ease-out) both;
+}
+
+.sheet-host.is-open .sheet {
+  animation: sheet-rise 0.45s var(--ease-out);
+}
+
+@keyframes sheet-rise {
+  from {
+    transform: translate(-50%, 100%);
+  }
+  to {
+    transform: translate(-50%, 0);
+  }
+}
+
+/* touch ripple overlay */
+.touch-ripple {
+  position: fixed;
+  z-index: calc(var(--z-app) + 1);
+  width: 120px;
+  height: 120px;
+  margin: -60px 0 0 -60px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.06) 42%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: ink-ripple 0.65s var(--ease-out) forwards;
+}
+
+.touch-ripple.is-accent {
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 40%, transparent) 0%, transparent 68%);
+}
+
+/* focus */
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* view transitions */
+.view.is-leaving {
+  animation: fade-out 0.16s ease forwards;
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+/* playing artwork pulse */
+.play-btn.is-playing {
+  animation: breathe 3.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 18px 44px -12px rgba(0, 0, 0, 0.7),
+      0 0 42px -6px var(--accent-glow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  50% {
+    box-shadow:
+      0 18px 44px -12px rgba(0, 0, 0, 0.7),
+      0 0 64px 0 var(--accent-glow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .touch-ripple {
+    display: none;
+  }
+}

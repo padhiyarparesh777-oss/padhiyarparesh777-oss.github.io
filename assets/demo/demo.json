@@ -1,0 +1,12 @@
+{
+  "songs": [
+    { "file": "ocean-bloom.mp3", "title": "Ocean Bloom", "artist": "Reet Demo", "album": "Tide Lines", "art": "cover-01.jpg" },
+    { "file": "glass-horizon.mp3", "title": "Glass Horizon", "artist": "Reet Demo", "album": "Tide Lines", "art": "cover-02.jpg" },
+    { "file": "neon-rain.mp3", "title": "Neon Rain", "artist": "Reet Demo", "album": "Night Water", "art": "cover-03.jpg" },
+    { "file": "slow-tide.mp3", "title": "Slow Tide", "artist": "Reet Demo", "album": "Night Water", "art": "cover-04.jpg" }
+  ],
+  "photos": [
+    "photo-01.jpg", "photo-02.jpg", "photo-03.jpg", "photo-04.jpg", "photo-05.jpg",
+    "photo-06.jpg", "photo-07.jpg", "photo-08.jpg", "photo-09.jpg", "photo-10.jpg"
+  ]
+}

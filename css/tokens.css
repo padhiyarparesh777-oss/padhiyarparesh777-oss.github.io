@@ -1,0 +1,98 @@
+/* Reet Music — design tokens */
+:root {
+  color-scheme: dark;
+
+  --bg-0: #04080e;
+  --bg-1: #07121b;
+  --bg-2: #0a1b27;
+
+  --ink: #eef7fa;
+  --ink-dim: rgba(232, 244, 248, 0.64);
+  --ink-faint: rgba(232, 244, 248, 0.4);
+  --ink-ghost: rgba(232, 244, 248, 0.16);
+
+  --accent: #5ff0d2;
+  --accent-2: #8b7dff;
+  --accent-3: #ff8fce;
+  --accent-ink: #04201c;
+  --danger: #ff7d8d;
+
+  --accent-glow: rgba(95, 240, 210, 0.35);
+
+  --glass-blur: 38px;
+  --glass-sat: 165%;
+  --glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.045) 42%, rgba(255, 255, 255, 0.085));
+  --glass-bg-soft: linear-gradient(150deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025));
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-border-strong: rgba(255, 255, 255, 0.26);
+  --glass-shadow: 0 26px 70px -24px rgba(0, 0, 0, 0.75), 0 2px 10px -4px rgba(0, 0, 0, 0.5);
+  --glass-inner: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+
+  --r-xl: 32px;
+  --r-lg: 24px;
+  --r-md: 18px;
+  --r-sm: 13px;
+  --r-pill: 999px;
+
+  --pad: 20px;
+  --nav-h: 70px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+
+  --font: -apple-system, "SF Pro Display", "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-liquid: cubic-bezier(0.16, 0.84, 0.24, 1);
+
+  --z-bg: 0;
+  --z-app: 10;
+  --z-nav: 20;
+  --z-np: 40;
+  --z-sheet: 60;
+  --z-toast: 80;
+}
+
+:root[data-accent="violet"] {
+  --accent: #a99bff;
+  --accent-2: #5ff0d2;
+  --accent-3: #ff9bd4;
+  --accent-ink: #140a33;
+  --accent-glow: rgba(169, 155, 255, 0.38);
+}
+
+:root[data-accent="rose"] {
+  --accent: #ff9bc9;
+  --accent-2: #8b7dff;
+  --accent-3: #5ff0d2;
+  --accent-ink: #2b0717;
+  --accent-glow: rgba(255, 155, 201, 0.35);
+}
+
+:root[data-accent="gold"] {
+  --accent: #ffd98a;
+  --accent-2: #5ff0d2;
+  --accent-3: #ff9b6b;
+  --accent-ink: #2b1c04;
+  --accent-glow: rgba(255, 217, 138, 0.32);
+}
+
+/* Effect levels: soft = lighter blur, low = near flat */
+:root[data-fx="soft"] {
+  --glass-blur: 26px;
+  --glass-sat: 140%;
+}
+
+:root[data-fx="low"] {
+  --glass-blur: 16px;
+  --glass-sat: 120%;
+}
+
+:root.fx-low {
+  --glass-blur: 18px;
+  --glass-sat: 125%;
+}
+
+:root.fx-low .grain,
+:root.fx-low #caustics {
+  display: none;
+}

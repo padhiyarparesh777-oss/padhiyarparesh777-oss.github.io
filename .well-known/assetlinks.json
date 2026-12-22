@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.reetmusic.app",
+    "sha256_cert_fingerprints": [
+      "C8:AB:1B:53:EE:D6:FA:F6:0E:F5:C6:24:BA:4C:B5:21:1D:5E:15:79:CB:0C:80:90:49:84:62:57:8E:DF:AD:2B"
+    ]
+  }
+}]
