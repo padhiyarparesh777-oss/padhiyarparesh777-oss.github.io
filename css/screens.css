@@ -49,7 +49,6 @@
   z-index: -2;
   background-size: cover;
   background-position: center;
-  filter: saturate(120%) brightness(0.86);
   transform: scale(1.04);
   animation: kenburns 26s ease-in-out infinite alternate;
 }
@@ -78,10 +77,8 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink);
-  background: rgba(6, 16, 22, 0.42);
+  background: rgba(6, 16, 22, 0.58);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
 }
 
 .hero-tag svg {
@@ -282,10 +279,8 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: rgba(6, 16, 22, 0.45);
+  background: rgba(6, 16, 22, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
 
 .shelf-card .sc-icon svg {
@@ -530,9 +525,7 @@
   top: calc(64px + var(--safe-t));
   z-index: 12;
   padding: 4px 0 12px;
-  background: linear-gradient(to bottom, rgba(4, 10, 16, 0.72), rgba(4, 10, 16, 0));
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: linear-gradient(to bottom, rgba(4, 10, 16, 0.92), rgba(4, 10, 16, 0.6) 72%, rgba(4, 10, 16, 0));
 }
 
 .lib-tools {
@@ -641,10 +634,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: rgba(4, 12, 16, 0.55);
+  background: rgba(4, 12, 16, 0.68);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
 }
 
 .photo-cell .pin-badge svg {
@@ -992,10 +983,8 @@ body.np-open {
   font-size: 9.5px;
   font-weight: 650;
   color: rgba(255, 255, 255, 0.8);
-  background: rgba(4, 12, 16, 0.45);
+  background: rgba(4, 12, 16, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   transition: opacity 0.4s ease;
 }
 
@@ -1051,9 +1040,7 @@ body.np-open {
   place-items: center;
   color: var(--ink-dim);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.06);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  background: rgba(14, 28, 38, 0.5);
   transition: color 0.2s ease, background 0.2s ease, transform 0.2s var(--ease-spring);
 }
 
@@ -1195,6 +1182,8 @@ body.np-open {
 }
 
 .play-btn {
+  position: relative;
+  isolation: isolate;
   width: 72px;
   height: 72px;
   flex: 0 0 auto;
@@ -1207,7 +1196,38 @@ body.np-open {
     0 18px 44px -12px rgba(0, 0, 0, 0.7),
     0 0 42px -6px var(--accent-glow),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition: transform 0.24s var(--ease-spring), box-shadow 0.3s ease;
+  transition: transform 0.24s var(--ease-spring);
+}
+
+/* Playing pulse: transform + opacity only (compositor-friendly), never box-shadow. */
+.play-btn::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent-glow) 0%, transparent 68%);
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  pointer-events: none;
+}
+
+.play-btn.is-playing::before {
+  opacity: 0.7;
+  animation: play-glow 3.4s ease-in-out infinite;
+}
+
+@keyframes play-glow {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
 }
 
 .play-btn svg {
@@ -1247,9 +1267,7 @@ body.np-open {
   font-weight: 650;
   letter-spacing: 0.01em;
   border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.045);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
+  background: rgba(14, 28, 38, 0.42);
   transition: color 0.2s ease, background 0.2s ease, transform 0.2s var(--ease-spring);
 }
 
@@ -1821,9 +1839,7 @@ body.np-open {
 .dialog-host .dialog-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(2, 6, 10, 0.62);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: rgba(2, 6, 10, 0.72);
 }
 
 .dialog {
@@ -1834,10 +1850,8 @@ body.np-open {
   text-align: center;
   transform: translateY(10px) scale(0.97);
   transition: transform 0.35s var(--ease-spring);
-  background: linear-gradient(165deg, rgba(18, 38, 48, 0.9), rgba(6, 14, 20, 0.95));
+  background: linear-gradient(165deg, rgba(18, 38, 48, 0.96), rgba(6, 14, 20, 0.98));
   border: 1px solid rgba(255, 255, 255, 0.14);
-  -webkit-backdrop-filter: blur(40px) saturate(160%);
-  backdrop-filter: blur(40px) saturate(160%);
   box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.9);
 }
 
@@ -1873,9 +1887,7 @@ body.np-open {
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-toast) + 5);
-  background: rgba(2, 5, 9, 0.94);
-  -webkit-backdrop-filter: blur(30px);
-  backdrop-filter: blur(30px);
+  background: rgba(2, 5, 9, 0.96);
   display: grid;
   place-items: center;
   padding: 18px;
@@ -1964,8 +1976,9 @@ body.np-open .toast-host {
 body.np-open .mini-player,
 body.np-open .tabbar {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.25s ease;
+  transition: opacity 0.25s ease, visibility 0s linear 0.25s;
 }
 
 /* ================= UI additions (rendered by views / sheets / playing) ================= */
@@ -2272,10 +2285,8 @@ body.np-open .tabbar {
   margin-top: 0;
   padding: 12px 15px;
   border-radius: 18px;
-  background: rgba(8, 20, 28, 0.88);
+  background: rgba(8, 20, 28, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  backdrop-filter: blur(24px) saturate(150%);
   box-shadow: 0 22px 54px -18px rgba(0, 0, 0, 0.85);
   animation: toast-in 0.4s var(--ease-spring);
   pointer-events: none;

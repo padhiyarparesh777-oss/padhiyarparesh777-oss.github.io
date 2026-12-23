@@ -1,6 +1,6 @@
 // Reet Music — Now Playing UI, queue, lyrics, sleep timer, ticker
 
-import { state, songById, dbPut, emit } from "./store.js";
+import { state, songById, dbPut, emit, on } from "./store.js";
 import { getArtUrl } from "./library.js";
 import {
   getCurrent,
@@ -61,6 +61,7 @@ let npHistory = false;
 let lastPct = -1;
 let lastTimeLabel = "";
 let lastDurLabel = "";
+let tickId = 0;
 let miniDown = null;
 let artDown = null;
 let lastArtTap = 0;
@@ -127,8 +128,9 @@ export function updateMini(song = getCurrent()) {
   refs.mini.hidden = false;
   refs.mini.setAttribute("aria-hidden", "false");
   const info = currentPhotoInfo();
-  if (info.songId === song.id && info.url) {
-    refs.miniThumb.style.backgroundImage = `url("${info.url}")`;
+  const thumb = info.backdropUrl || info.url;
+  if (info.songId === song.id && thumb) {
+    refs.miniThumb.style.backgroundImage = `url("${thumb}")`;
   } else {
     refs.miniThumb.style.backgroundImage = gradientFor(song.id + song.title);
   }
@@ -141,9 +143,10 @@ export function updateHero() {
   const song = getCurrent();
   if (!hero || !song) return;
   const info = currentPhotoInfo();
+  const thumb = info.backdropUrl || info.url;
   const bg =
-    info.songId === song.id && info.url
-      ? `url("${info.url}")`
+    info.songId === song.id && thumb
+      ? `url("${thumb}")`
       : gradientFor(song.id + song.title);
   const bgEl = hero.querySelector("[data-hero-bg]");
   if (bgEl) bgEl.style.backgroundImage = bg;
@@ -179,6 +182,7 @@ export function updatePlayState() {
     heroPlay.innerHTML = icon(playing ? "pause" : "play");
     heroPlay.setAttribute("aria-label", playing ? "Pause" : "Play");
   }
+  wakeTicker();
 }
 
 export function updateModeUI() {
@@ -289,16 +293,10 @@ function applySeekPreview() {
   refs.seek.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
 }
 
-function tick() {
-  requestAnimationFrame(tick);
-  if (document.hidden) return;
-  const dur = getDuration() || 0;
-  const pos =
-    ui.seekDrag && ui.seekPreview != null ? ui.seekPreview * dur : getPosition();
-
+function syncProgress(pos, dur, force = false) {
   if (!ui.seekDrag) {
     const pct = dur ? Math.round((pos / dur) * 1000) / 10 : 0;
-    if (pct !== lastPct) {
+    if (force || pct !== lastPct) {
       lastPct = pct;
       refs.seekFill.style.width = `${pct}%`;
       refs.seekThumb.style.left = `${pct}%`;
@@ -308,17 +306,38 @@ function tick() {
   }
 
   const tLabel = fmtTime(pos);
-  if (tLabel !== lastTimeLabel) {
+  if (force || tLabel !== lastTimeLabel) {
     lastTimeLabel = tLabel;
     refs.tNow.textContent = tLabel;
   }
   const dLabel = fmtTime(dur);
-  if (dLabel !== lastDurLabel) {
+  if (force || dLabel !== lastDurLabel) {
     lastDurLabel = dLabel;
     refs.tTotal.textContent = dLabel;
   }
 
   if (ui.sheetType === "lyrics") updateLyricsHighlight(pos);
+}
+
+function tickerNeeded() {
+  return !document.hidden && isPlaying();
+}
+
+// Only run the progress rAF loop while audio is actually playing.
+// Paused, the screen goes completely idle (no per-frame JS work).
+function tick() {
+  tickId = 0;
+  if (document.hidden) return;
+  const dur = getDuration() || 0;
+  const pos =
+    ui.seekDrag && ui.seekPreview != null ? ui.seekPreview * dur : getPosition();
+  syncProgress(pos, dur);
+  if (tickerNeeded()) tickId = requestAnimationFrame(tick);
+}
+
+export function wakeTicker() {
+  if (tickId || !tickerNeeded()) return;
+  tickId = requestAnimationFrame(tick);
 }
 
 /* ------------------------------------------------------------------ */
@@ -672,7 +691,20 @@ export function initPlaying() {
     if (npHistory) closeNP(true);
   });
 
-  requestAnimationFrame(tick);
+  // timeupdate / seeks refresh the time labels even while paused; wakeTicker
+  // restarts the rAF loop only when playback starts.
+  on("player:time", () => {
+    if (ui.seekDrag) return;
+    syncProgress(getPosition(), getDuration());
+    wakeTicker();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) wakeTicker();
+  });
+
+  syncProgress(getPosition(), getDuration(), true);
+  wakeTicker();
   updateVolumeUI();
   updateSleepLabel();
   updateModeUI();

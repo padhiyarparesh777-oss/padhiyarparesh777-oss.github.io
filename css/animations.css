@@ -120,7 +120,6 @@
   border-radius: 50%;
   pointer-events: none;
   background: radial-gradient(circle, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.06) 42%, transparent 70%);
-  mix-blend-mode: screen;
   animation: ink-ripple 0.65s var(--ease-out) forwards;
 }
 
@@ -144,27 +143,6 @@
   to {
     opacity: 0;
     transform: translateY(-6px);
-  }
-}
-
-/* playing artwork pulse */
-.play-btn.is-playing {
-  animation: breathe 3.4s ease-in-out infinite;
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    box-shadow:
-      0 18px 44px -12px rgba(0, 0, 0, 0.7),
-      0 0 42px -6px var(--accent-glow),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  }
-  50% {
-    box-shadow:
-      0 18px 44px -12px rgba(0, 0, 0, 0.7),
-      0 0 64px 0 var(--accent-glow),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
 }
 

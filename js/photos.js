@@ -1,7 +1,7 @@
 // Reet Music — the photo engine: a new photo for every song, no repeats
 
 import { state, photoById, dbGet, dbPut, dbDelete, emit } from "./store.js";
-import { getPhotoFull } from "./library.js";
+import { getPhotoFull, getPhotoThumb } from "./library.js";
 import { shuffleArray, gradientFor, initialOf } from "./util.js";
 
 let bgA;
@@ -16,6 +16,7 @@ let lastPhotoId = null;
 let currentPhoto = null;
 let currentSongId = null;
 let currentUrl = "";
+let currentBackdropUrl = "";
 let token = 0;
 const pinCache = new Map();
 
@@ -78,18 +79,26 @@ export async function onTrack(song) {
 
 export async function showPhoto(photo, song, pinned = false) {
   if (!photo) return;
-  const url = await getPhotoFull(photo.id);
+  // Full 1600px image only for the sharp artwork; the blurred scene/backdrop/
+  // hero/mini all use the 420px thumb — far less decode + GPU texture memory.
+  const [fullUrl, thumbUrl] = await Promise.all([
+    getPhotoFull(photo.id).catch(() => ""),
+    getPhotoThumb(photo.id).catch(() => ""),
+  ]);
+  const url = fullUrl || thumbUrl;
   if (!url) return;
+  const backdropUrl = thumbUrl || url;
 
   lastPhotoId = photo.id;
   currentPhoto = photo;
   currentUrl = url;
+  currentBackdropUrl = backdropUrl;
 
   // background: crossfade between two layers
   const bgLayer = activeBg === 0 ? bgA : bgB;
   const bgPrev = activeBg === 0 ? bgB : bgA;
   if (bgLayer) {
-    bgLayer.style.backgroundImage = `url("${url}")`;
+    bgLayer.style.backgroundImage = `url("${backdropUrl}")`;
     bgLayer.classList.add("is-on");
     bgPrev?.classList.remove("is-on");
     activeBg = 1 - activeBg;
@@ -99,7 +108,7 @@ export async function showPhoto(photo, song, pinned = false) {
   const npLayer = activeNp === 0 ? npA : npB;
   const npPrev = activeNp === 0 ? npB : npA;
   if (npLayer) {
-    npLayer.style.backgroundImage = `url("${url}")`;
+    npLayer.style.backgroundImage = `url("${backdropUrl}")`;
     npLayer.classList.add("is-on");
     npPrev?.classList.remove("is-on");
     activeNp = 1 - activeNp;
@@ -116,6 +125,7 @@ export async function showPhoto(photo, song, pinned = false) {
   emit("photo:change", {
     photo,
     url,
+    backdropUrl,
     song,
     pinned,
     gradient: false,
@@ -128,6 +138,7 @@ function showFallback(song) {
   const initial = initialOf(song?.title);
   currentPhoto = null;
   currentUrl = "";
+  currentBackdropUrl = "";
 
   const bgLayer = activeBg === 0 ? bgA : bgB;
   const bgPrev = activeBg === 0 ? bgB : bgA;
@@ -213,7 +224,12 @@ export async function getPin(songId) {
 }
 
 export function currentPhotoInfo() {
-  return { photo: currentPhoto, url: currentUrl, songId: currentSongId };
+  return {
+    photo: currentPhoto,
+    url: currentUrl,
+    backdropUrl: currentBackdropUrl,
+    songId: currentSongId,
+  };
 }
 
 export function onPhotosChanged() {

@@ -63,6 +63,7 @@ import {
   fmtBytes,
   hashString,
   shuffleArray,
+  isAppShell,
 } from "./util.js";
 
 state.filter = state.filter || "all";
@@ -272,7 +273,8 @@ function renderHome() {
 
   const current = getCurrent() || songById(state.settings.lastSongId) || songs[0];
   const info = currentPhotoInfo();
-  const photoUrl = info.songId === current.id && info.url ? info.url : "";
+  const backdrop = info.backdropUrl || info.url;
+  const photoUrl = info.songId === current.id && backdrop ? backdrop : "";
   const heroBg = photoUrl
     ? `url("${photoUrl}")`
     : gradientFor(current.id + current.title);
@@ -867,9 +869,9 @@ function renderSettings() {
     <div class="about-card glass">
       <div class="logo">R</div>
       <h3>Reet Music</h3>
-      <p>Version 1.0 · A water-clear music player where every song brings a new photo. No accounts, no cloud, no tracking — everything stays on this device.</p>
+      <p>Version 1.2 · A water-clear music player where every song brings a new photo. No accounts, no cloud, no tracking — everything stays on this device.</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
-        <button class="btn btn-glass" data-action="install-app">${icon("download")} Install app</button>
+        ${isAppShell() ? "" : `<button class="btn btn-glass" data-action="install-app">${icon("download")} Install app</button>`}
         <button class="btn btn-danger" data-action="reset-data">${icon("trash")} Reset all data</button>
       </div>
     </div>`;
@@ -1153,6 +1155,15 @@ registerActions({
     }, 320);
   },
   "install-app": async () => {
+    if (isAppShell()) {
+      showDialog({
+        title: "Reet Music app",
+        text: "You are already using the Reet Music app on this device. It works fully offline; updates arrive as new app releases.",
+        ok: "Got it",
+        cancel: false,
+      });
+      return;
+    }
     if (ui.installPrompt) {
       ui.installPrompt.prompt();
       try {

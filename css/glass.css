@@ -74,13 +74,15 @@ svg {
 
 /* ---------- glass ---------- */
 
+/* Frosted look with a translucent gradient + border + highlight.
+   Real backdrop blur is reserved for floating chrome (tab bar, mini player)
+   and overlays (sheet, dialog, toast) — in-flow cards skip it so scrolling
+   and the animated water scene stay cheap on WebView GPUs. */
 .glass {
   position: relative;
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow), var(--glass-inner);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat));
 }
 
 .glass::before {
@@ -92,22 +94,28 @@ svg {
   background:
     radial-gradient(120% 70% at 18% -10%, rgba(255, 255, 255, 0.2), transparent 55%),
     linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.055) 46%, transparent 62%);
-  mix-blend-mode: screen;
   opacity: 0.9;
+}
+
+/* Floating chrome sits over an already-blurred photo scene, so the frosted
+   look comes from translucent gradients + borders + inner highlight only.
+   No backdrop-filter means zero per-frame GPU readback while water animates. */
+.tabbar.glass,
+.mini-player.glass {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.05) 42%, rgba(255, 255, 255, 0.1)),
+    rgba(7, 19, 28, 0.76);
+  box-shadow: 0 18px 44px -20px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .glass-soft {
   background: var(--glass-bg-soft);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 30px -18px rgba(0, 0, 0, 0.6);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  backdrop-filter: blur(20px) saturate(140%);
 }
 
 .glass-deep {
-  background: linear-gradient(160deg, rgba(9, 22, 31, 0.72), rgba(5, 12, 18, 0.82));
-  -webkit-backdrop-filter: blur(46px) saturate(150%);
-  backdrop-filter: blur(46px) saturate(150%);
+  background: linear-gradient(160deg, rgba(9, 22, 31, 0.94), rgba(5, 12, 18, 0.97));
 }
 
 /* ---------- buttons ---------- */
@@ -123,8 +131,6 @@ svg {
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
   border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
   transition: transform 0.22s var(--ease-spring), background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
 }
 
@@ -202,8 +208,6 @@ svg {
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
 }
 
 .btn-glass:hover {
@@ -239,8 +243,6 @@ svg {
   color: var(--ink-dim);
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.045);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
   transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease, transform 0.2s var(--ease-spring);
 }
 
@@ -271,8 +273,6 @@ svg {
   background: rgba(255, 255, 255, 0.055);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
   transition: border-color 0.2s ease, background 0.2s ease;
 }
 
@@ -400,10 +400,9 @@ input[type="range"].range:active::-webkit-slider-thumb {
 }
 
 .topbar.is-stuck {
-  background: linear-gradient(to bottom, rgba(5, 12, 18, 0.82), rgba(5, 12, 18, 0.45));
+  /* Near-opaque fade instead of backdrop-filter: keeps scrolling at full speed. */
+  background: linear-gradient(to bottom, rgba(5, 12, 18, 0.96), rgba(5, 12, 18, 0.8));
   border-bottom-color: rgba(255, 255, 255, 0.06);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
-  backdrop-filter: blur(24px) saturate(140%);
 }
 
 .brand {
@@ -651,9 +650,7 @@ input[type="range"].range:active::-webkit-slider-thumb {
 .sheet-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(2, 6, 10, 0.55);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(2, 6, 10, 0.68);
   opacity: 0;
   transition: opacity 0.3s ease;
   pointer-events: auto;
@@ -672,9 +669,7 @@ input[type="range"].range:active::-webkit-slider-thumb {
   flex-direction: column;
   pointer-events: auto;
   transition: transform 0.42s var(--ease-out);
-  background: linear-gradient(170deg, rgba(14, 30, 40, 0.86), rgba(5, 12, 18, 0.94));
-  -webkit-backdrop-filter: blur(40px) saturate(160%);
-  backdrop-filter: blur(40px) saturate(160%);
+  background: linear-gradient(170deg, rgba(14, 30, 40, 0.96), rgba(5, 12, 18, 0.985));
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-bottom: 0;
   box-shadow: 0 -30px 80px -20px rgba(0, 0, 0, 0.8);
@@ -753,10 +748,8 @@ input[type="range"].range:active::-webkit-slider-thumb {
   font-size: 13px;
   font-weight: 550;
   color: var(--ink);
-  background: rgba(10, 24, 32, 0.85);
+  background: rgba(10, 24, 32, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  backdrop-filter: blur(24px) saturate(150%);
   box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
   animation: toast-in 0.4s var(--ease-spring);
   text-align: center;

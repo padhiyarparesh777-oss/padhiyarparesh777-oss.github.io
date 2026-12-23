@@ -1,7 +1,7 @@
 // Reet Music — offline service worker
 // Bump VERSION whenever app shell files change.
 
-const VERSION = "reet-v1.1.0";
+const VERSION = "reet-v1.2.0";
 
 const SHELL = [
   "./",

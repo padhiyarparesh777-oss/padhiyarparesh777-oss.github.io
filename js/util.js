@@ -129,8 +129,19 @@ export function yearFromText(...parts) {
 }
 
 export function isStandalone() {
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    window.navigator.standalone === true
-  );
+  try {
+    return (
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true
+    );
+  } catch {
+    return false;
+  }
+}
+
+// True inside the bundled Android WebView shell or an installed home-screen app.
+export function isAppShell() {
+  if (typeof navigator === "undefined") return false;
+  if (/; wv\)/i.test(navigator.userAgent || "")) return true;
+  return isStandalone();
 }

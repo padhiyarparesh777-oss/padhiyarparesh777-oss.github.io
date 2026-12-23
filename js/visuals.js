@@ -1,19 +1,25 @@
 // Reet Music — water background: caustics, ripples, parallax, visualizer
-// Tuned for high-refresh phones: pre-rendered caustic sprites (no per-frame
-// gradients), rAF-batched pointer/scroll writes, throttled canvas painting and
-// compositor-only motion. The UI itself still animates at the display rate.
+// Tuned for high-refresh phones and Android WebView:
+// - soft blobs are pre-rendered once and painted at 24fps on a 1x canvas
+//   (no per-frame gradients, no high-DPI canvas pixels, no CSS blend modes)
+// - the rAF loop only runs while water or the Now Playing visualizer is
+//   actually visible; Performance mode / auto-low stop it completely
+// - adaptive quality falls back to flat effects automatically if frames drop
+// - pointer/scroll/tilt writes are rAF-batched and compositor-friendly
 
 import { getAnalyser } from "./player.js";
 import { debounce, clamp } from "./util.js";
+import { on } from "./store.js";
 
 const TAU = Math.PI * 2;
-const CAUSTICS_FPS = 30; // slow water motion; keeps backdrop-filter cheap
-const VIZ_FPS = 24;
-const SPRITE_SIZE = 192;
+const CAUSTICS_FPS = 24;
+const VIZ_FPS = 20;
+const SPRITE_SIZE = 128;
+const FRAME_BUDGET = 72;
+const SAMPLE_WARMUP_MS = 1800;
 
 let canvas;
 let ctx;
-let dpr = 1;
 let W = 0;
 let H = 0;
 let ripples = [];
@@ -22,7 +28,8 @@ let sprites = [];
 let rafId = 0;
 let lastFrame = 0;
 let frameTimes = [];
-let lowFx = false;
+let sampleStart = 0;
+let autoLow = false;
 let scene;
 let glow;
 let viz;
@@ -32,6 +39,7 @@ let vizH = 0;
 let lastVizDraw = 0;
 let vizData = null;
 let vizGradient = null;
+let vizCleared = true;
 let lastCausticsDraw = 0;
 
 let pendingGlow = null;
@@ -42,9 +50,63 @@ let scrollRaf = 0;
 let tiltRaf = 0;
 let pendingTilt = null;
 
+let rootObserver = null;
+let bodyObserver = null;
+let overlayObserver = null;
+let reducedMotion = false;
+
+function rootEl() {
+  return document.documentElement;
+}
+
+function prefersReduced() {
+  try {
+    return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
+function npOpen() {
+  return document.body.classList.contains("np-open");
+}
+
+function overlayOpen() {
+  for (const id of ["sheetHost", "dialogHost", "photoViewer"]) {
+    const el = document.getElementById(id);
+    if (el && el.classList.contains("is-open")) return true;
+  }
+  return false;
+}
+
+function isReducedFx() {
+  const root = rootEl();
+  return (
+    reducedMotion ||
+    autoLow ||
+    root.classList.contains("fx-low") ||
+    root.classList.contains("fx-auto-low") ||
+    root.dataset.fx === "low"
+  );
+}
+
+function waterActive() {
+  // The water scene is fully covered by Now Playing (its own photo + scrim)
+  // and dimmed by sheets/dialogs/photo viewer: freeze the canvas there to save GPU.
+  return !isReducedFx() && !!ctx && !document.hidden && !npOpen() && !overlayOpen();
+}
+
+function vizActive() {
+  return !isReducedFx() && !!vctx && npOpen() && !document.hidden;
+}
+
+function needsLoop() {
+  return waterActive() || vizActive();
+}
+
 function makeBlobs() {
   const hues = [168, 176, 200, 258, 285, 320];
-  blobs = hues.map((h, i) => ({
+  blobs = hues.map((h) => ({
     x: 0.15 + Math.random() * 0.7,
     y: 0.1 + Math.random() * 0.75,
     r: 0.28 + Math.random() * 0.3,
@@ -75,24 +137,29 @@ function makeSprite(hue, alpha) {
 }
 
 function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  W = window.innerWidth;
-  H = window.innerHeight;
-  if (canvas) {
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  W = window.innerWidth || rootEl().clientWidth || 360;
+  H = window.innerHeight || rootEl().clientHeight || 640;
+  // The water is soft/blurred by nature: a 1x backing store is visually
+  // identical and cuts canvas fill-rate by 2-4x on high-DPI phones.
+  if (canvas && ctx) {
+    canvas.width = Math.round(W);
+    canvas.height = Math.round(H);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
-  if (viz) {
+  if (viz && vctx) {
     const rect = viz.getBoundingClientRect();
-    vizW = rect.width;
-    vizH = rect.height;
-    viz.width = Math.round(vizW * dpr);
-    viz.height = Math.round(vizH * dpr);
-    vctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    vizData = new Uint8Array(64);
+    vizW = rect.width || W;
+    vizH = rect.height || Math.round(H * 0.34);
+    viz.width = Math.round(vizW);
+    viz.height = Math.round(vizH);
+    vctx.setTransform(1, 0, 0, 1, 0, 0);
+    vizData = new Uint8Array(128);
     vizGradient = null;
+    vizCleared = false;
   }
+  lastCausticsDraw = 0;
+  lastVizDraw = 0;
+  if (needsLoop()) wake();
 }
 
 function drawCaustics(time) {
@@ -111,13 +178,13 @@ function drawCaustics(time) {
   }
 
   // thin moving water lines
-  ctx.globalCompositeOperation = "screen";
-  ctx.strokeStyle = "rgba(150, 245, 230, 0.035)";
+  ctx.globalCompositeOperation = "source-over";
+  ctx.strokeStyle = "rgba(150, 245, 230, 0.04)";
   ctx.lineWidth = 1;
   for (let line = 0; line < 2; line++) {
     ctx.beginPath();
     const baseY = H * (0.3 + line * 0.34);
-    for (let x = 0; x <= W; x += 24) {
+    for (let x = 0; x <= W; x += 32) {
       const y =
         baseY +
         Math.sin(x * 0.006 + time * (0.4 + line * 0.15)) * 22 +
@@ -147,19 +214,24 @@ function drawCaustics(time) {
   ripples = ripples.filter((r) => r.life > 0);
 }
 
+function clearViz() {
+  if (!vctx || vizCleared) return;
+  vctx.clearRect(0, 0, vizW, vizH);
+  vizCleared = true;
+}
+
 function drawViz(time) {
   if (!viz || !vctx) return;
-  if (document.hidden) return;
+  if (!npOpen() || isReducedFx()) {
+    clearViz();
+    return;
+  }
   if (time - lastVizDraw < 1000 / VIZ_FPS) return;
   lastVizDraw = time;
 
-  const open = document.body.classList.contains("np-open");
-  if (!open) {
-    vctx.clearRect(0, 0, vizW, vizH);
-    return;
-  }
-  const analyser = getAnalyser();
+  vizCleared = false;
   vctx.clearRect(0, 0, vizW, vizH);
+  const analyser = getAnalyser();
   if (!analyser || !vizData) return;
   analyser.getByteFrequencyData(vizData);
 
@@ -175,6 +247,7 @@ function drawViz(time) {
   const step = Math.floor(vizData.length / bars) || 1;
   const barW = (vizW / bars) * 0.56;
   const gap = vizW / bars;
+  const canRound = typeof vctx.roundRect === "function";
 
   for (let i = 0; i < bars; i++) {
     let sum = 0;
@@ -182,45 +255,107 @@ function drawViz(time) {
     const value = sum / step / 255;
     const h = Math.max(2, value * vizH * 0.88);
     const x = i * gap + (gap - barW) / 2;
-    const r = Math.min(barW / 2, 3);
-    vctx.beginPath();
-    vctx.roundRect(x, vizH - h, barW, h, r);
-    vctx.fill();
+    if (canRound) {
+      const r = Math.min(barW / 2, 3);
+      vctx.beginPath();
+      vctx.roundRect(x, vizH - h, barW, h, r);
+      vctx.fill();
+    } else {
+      vctx.fillRect(x, vizH - h, barW, h);
+    }
   }
 }
 
+function enableAutoLow() {
+  if (autoLow) return;
+  autoLow = true;
+  frameTimes = [];
+  sampleStart = 0;
+  rootEl().classList.add("fx-auto-low");
+  if (ctx) ctx.clearRect(0, 0, W, H);
+  if (vctx) clearViz();
+  if (scene) scene.style.setProperty("--py", "0px");
+  lastFrame = 0;
+}
+
+function resetAutoLow() {
+  autoLow = false;
+  frameTimes = [];
+  sampleStart = 0;
+  lastFrame = 0;
+  const root = rootEl();
+  if (!reducedMotion && root.classList.contains("fx-auto-low")) {
+    root.classList.remove("fx-auto-low");
+  }
+}
+
+function sampleFrames(now, dt) {
+  if (autoLow) return;
+  if (!sampleStart) sampleStart = now + SAMPLE_WARMUP_MS;
+  // Wait for boot/transition jank to settle before judging frame rate.
+  if (now < sampleStart) return;
+  // Ignore isolated hitches (GC, first photo decode, import) so a one-off
+  // stall never permanently flattens the visuals.
+  if (dt > 100) return;
+  frameTimes.push(dt);
+  if (frameTimes.length < FRAME_BUDGET) return;
+  const times = frameTimes;
+  frameTimes = [];
+  let sum = 0;
+  let slow = 0;
+  for (const t of times) {
+    sum += t;
+    if (t > 28) slow++;
+  }
+  const sorted = times.slice().sort((a, b) => a - b);
+  const median = sorted[sorted.length >> 1];
+  const avg = sum / times.length;
+  // Only fall back when the phone is genuinely below ~40fps on average.
+  if (median > 24 || avg > 26 || slow >= times.length * 0.5) enableAutoLow();
+}
+
 function frame(now) {
-  rafId = requestAnimationFrame(frame);
-  if (document.hidden) {
-    lastFrame = now;
+  rafId = 0;
+  if (document.hidden || isReducedFx()) {
+    lastFrame = 0;
+    sampleStart = 0;
     return;
   }
   const dt = lastFrame ? now - lastFrame : 16;
   lastFrame = now;
 
-  // adaptive quality: if the phone struggles, flatten the water
-  if (!lowFx && frameTimes.length > 90) {
-    const avg = frameTimes.reduce((a, b) => a + b, 0) / frameTimes.length;
-    frameTimes = [];
-    if (avg > 22) {
-      lowFx = true;
-      document.documentElement.classList.add("fx-low");
-      if (canvas) ctx.clearRect(0, 0, W, H);
+  // adaptive quality: if this phone struggles, flatten the water automatically
+  sampleFrames(now, dt);
+  if (isReducedFx()) return;
+
+  if (vizActive()) drawViz(now);
+  else clearViz();
+
+  if (waterActive()) {
+    const soft = rootEl().dataset.fx === "soft";
+    const fps = soft ? 20 : CAUSTICS_FPS;
+    if (now - lastCausticsDraw >= 1000 / fps) {
+      lastCausticsDraw = now;
+      drawCaustics(now / 1000);
     }
-  } else if (!lowFx) {
-    frameTimes.push(dt);
   }
 
-  const waterOn =
-    !lowFx &&
-    !document.documentElement.classList.contains("fx-low") &&
-    canvas &&
-    !document.documentElement.classList.contains("is-hidden");
-  if (waterOn && now - lastCausticsDraw >= 1000 / CAUSTICS_FPS) {
-    lastCausticsDraw = now;
-    drawCaustics(now / 1000);
+  if (needsLoop()) rafId = requestAnimationFrame(frame);
+  else {
+    lastFrame = 0;
+    sampleStart = 0;
   }
-  drawViz(now);
+}
+
+function wake() {
+  if (rafId || document.hidden) return;
+  if (!needsLoop()) {
+    clearViz();
+    return;
+  }
+  lastFrame = 0;
+  sampleStart = 0;
+  rafId = requestAnimationFrame(frame);
 }
 
 export function initVisuals() {
@@ -231,19 +366,20 @@ export function initVisuals() {
   if (canvas) ctx = canvas.getContext("2d");
   if (viz) vctx = viz.getContext("2d");
 
+  reducedMotion = prefersReduced();
   makeBlobs();
   resize();
   window.addEventListener("resize", debounce(resize, 180));
   window.addEventListener("orientationchange", () => setTimeout(resize, 240));
 
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    lowFx = true;
-    document.documentElement.classList.add("fx-low");
+  if (reducedMotion) {
+    enableAutoLow();
   }
 
   document.addEventListener(
     "pointerdown",
     (event) => {
+      if (isReducedFx()) return;
       if (event.target.closest("input, textarea, select")) return;
       spawnRipple(event.clientX, event.clientY);
       spawnTouchRing(event.clientX, event.clientY);
@@ -255,7 +391,9 @@ export function initVisuals() {
   window.addEventListener(
     "pointermove",
     (event) => {
-      if (event.pointerType === "mouse") queueGlow(event.clientX, event.clientY);
+      if (event.pointerType === "mouse" && !isReducedFx()) {
+        queueGlow(event.clientX, event.clientY);
+      }
     },
     { passive: true }
   );
@@ -263,34 +401,60 @@ export function initVisuals() {
   document.addEventListener(
     "scroll",
     () => {
+      if (isReducedFx()) return;
       pendingScroll = window.scrollY || 0;
       if (!scrollRaf) {
         scrollRaf = requestAnimationFrame(() => {
           scrollRaf = 0;
-          if (scene) scene.style.setProperty("--py", `${-pendingScroll * 0.1}px`);
+          if (scene && !isReducedFx()) {
+            scene.style.setProperty("--py", `${-pendingScroll * 0.1}px`);
+          }
         });
       }
     },
     { passive: true }
   );
 
+  // Wake/stop the loop when a settings level changes or Now Playing opens/closes.
+  on("settings", (detail) => {
+    if (!detail || detail.key === "fx" || detail.key === "perf") {
+      resetAutoLow();
+      wake();
+    }
+  });
+
+  if (typeof MutationObserver !== "undefined") {
+    rootObserver = new MutationObserver(() => wake());
+    rootObserver.observe(rootEl(), { attributes: true, attributeFilter: ["class", "data-fx"] });
+    bodyObserver = new MutationObserver(() => wake());
+    bodyObserver.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    overlayObserver = new MutationObserver(() => wake());
+    for (const id of ["sheetHost", "dialogHost", "photoViewer"]) {
+      const el = document.getElementById(id);
+      if (el) overlayObserver.observe(el, { attributes: true, attributeFilter: ["class"] });
+    }
+  }
+
   initArtTilt();
-  rafId = requestAnimationFrame(frame);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       frameTimes = [];
       lastFrame = 0;
+      sampleStart = 0;
+    } else {
+      wake();
     }
   });
+  wake();
 }
 
 function queueGlow(x, y) {
-  if (!scene || lowFx) return;
+  if (!scene || isReducedFx()) return;
   pendingGlow = { x, y };
   if (!glowRaf) {
     glowRaf = requestAnimationFrame(() => {
       glowRaf = 0;
-      if (!pendingGlow || !scene) return;
+      if (!pendingGlow || !scene || isReducedFx()) return;
       scene.style.setProperty("--px", `${pendingGlow.x}px`);
       scene.style.setProperty("--py2", `${pendingGlow.y}px`);
       scene.classList.add("has-pointer");
@@ -301,19 +465,19 @@ function queueGlow(x, y) {
 }
 
 function spawnRipple(x, y) {
-  if (lowFx || ripples.length > 6) return;
+  if (isReducedFx() || ripples.length > 5) return;
   ripples.push({
     x,
     y,
     start: 8,
     spread: 130 + Math.random() * 60,
     life: 1,
-    decay: 0.02,
+    decay: 0.028,
   });
 }
 
 function spawnTouchRing(x, y) {
-  if (lowFx || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (isReducedFx()) return;
   const ring = document.createElement("div");
   ring.className = "touch-ripple";
   ring.style.left = `${x}px`;
@@ -329,13 +493,14 @@ function initArtTilt() {
   wrap.addEventListener(
     "pointermove",
     (event) => {
-      if (lowFx) return;
+      if (isReducedFx()) return;
       pendingTilt = { x: event.clientX, y: event.clientY };
       if (tiltRaf) return;
       tiltRaf = requestAnimationFrame(() => {
         tiltRaf = 0;
-        if (!pendingTilt || lowFx) return;
+        if (!pendingTilt || isReducedFx()) return;
         const rect = wrap.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
         const nx = (pendingTilt.x - rect.left) / rect.width - 0.5;
         const ny = (pendingTilt.y - rect.top) / rect.height - 0.5;
         const ry = clamp(nx * 8, -4, 4);
@@ -355,8 +520,15 @@ export function stopVisuals() {
   if (glowRaf) cancelAnimationFrame(glowRaf);
   if (scrollRaf) cancelAnimationFrame(scrollRaf);
   if (tiltRaf) cancelAnimationFrame(tiltRaf);
+  clearTimeout(glowTimer);
   rafId = 0;
   glowRaf = 0;
   scrollRaf = 0;
   tiltRaf = 0;
+  if (rootObserver) rootObserver.disconnect();
+  if (bodyObserver) bodyObserver.disconnect();
+  if (overlayObserver) overlayObserver.disconnect();
+  rootObserver = null;
+  bodyObserver = null;
+  overlayObserver = null;
 }

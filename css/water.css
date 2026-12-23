@@ -16,11 +16,11 @@
   inset: -10%;
   background-size: cover;
   background-position: center;
-  filter: blur(52px) saturate(125%) brightness(0.62);
+  /* Uses the small 420px photo thumb + a soft blur, so decode and GPU cost stay low. */
+  filter: blur(26px) saturate(120%) brightness(0.62);
   transform: translate3d(0, var(--py, 0px), 0) scale(1.16);
   opacity: 0;
-  transition: opacity 1.4s var(--ease-liquid);
-  will-change: opacity, transform;
+  transition: opacity 0.9s var(--ease-liquid);
 }
 
 .bg-photo.is-on {
@@ -43,14 +43,12 @@
   width: 100%;
   height: 100%;
   opacity: 0.62;
-  mix-blend-mode: screen;
 }
 
 .grain {
   position: absolute;
   inset: 0;
-  opacity: 0.055;
-  mix-blend-mode: overlay;
+  opacity: 0.045;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
   background-size: 160px 160px;
 }
@@ -71,10 +69,8 @@
   border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%);
   opacity: 0;
-  mix-blend-mode: screen;
   transition: opacity 0.6s ease;
   transform: translate3d(var(--px, 50vw), var(--py2, 40vh), 0);
-  will-change: transform;
 }
 
 .scene.has-pointer .pointer-glow {
@@ -110,30 +106,57 @@
     visibility 0s;
 }
 
+/* Nothing inside a closed/hidden overlay should keep burning frames. */
+.now-playing:not(.is-open) *,
+.sheet-host:not(.is-open) *,
+.dialog-host:not(.is-open) *,
+.photo-viewer:not(.is-open) * {
+  animation-play-state: paused !important;
+}
+
 .np-photo {
   position: absolute;
   inset: -7%;
   background-size: cover;
   background-position: center;
-  filter: blur(30px) saturate(130%) brightness(0.5);
+  filter: blur(16px) saturate(125%) brightness(0.5);
   transform: scale(1.1);
   opacity: 0;
-  transition: opacity 1.1s var(--ease-liquid);
+  transition: opacity 0.9s var(--ease-liquid);
 }
 
 .np-photo.is-on {
   opacity: 1;
 }
 
-/* lighter blur when the user picks a lower effect level */
+/* Low effects + auto fallback: the 420px thumb is already soft, so skip the
+   CSS blur filter completely and rely on the scrim for contrast. */
 :root[data-fx="low"] .bg-photo,
-:root.fx-low .bg-photo {
-  filter: blur(24px) saturate(115%) brightness(0.6);
+:root.fx-low .bg-photo,
+:root.fx-auto-low .bg-photo {
+  filter: none;
+  transition: none;
+  transform: translate3d(0, var(--py, 0px), 0) scale(1.04);
 }
 
 :root[data-fx="low"] .np-photo,
-:root.fx-low .np-photo {
-  filter: blur(18px) saturate(115%) brightness(0.5);
+:root.fx-low .np-photo,
+:root.fx-auto-low .np-photo {
+  filter: none;
+  transition: none;
+  transform: none;
+}
+
+:root[data-fx="low"] .bg-photo.is-on,
+:root.fx-low .bg-photo.is-on,
+:root.fx-auto-low .bg-photo.is-on {
+  opacity: 0.55;
+}
+
+:root[data-fx="low"] .np-photo.is-on,
+:root.fx-low .np-photo.is-on,
+:root.fx-auto-low .np-photo.is-on {
+  opacity: 0.4;
 }
 
 .np-scrim {
@@ -151,9 +174,8 @@
   bottom: 0;
   width: 100%;
   height: 34%;
-  opacity: 0.5;
+  opacity: 0.46;
   pointer-events: none;
-  mix-blend-mode: screen;
 }
 
 /* ---------- water sheen ---------- */
@@ -178,7 +200,6 @@
     transparent 58%
   );
   animation: sheen-sweep 7.5s var(--ease-liquid) infinite;
-  mix-blend-mode: screen;
 }
 
 .np-art-sheen::after {
@@ -200,8 +221,6 @@
     0 40px 90px -30px rgba(0, 0, 0, 0.85),
     0 0 0 1px rgba(255, 255, 255, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
 }
 
 .glass-frame::after {
@@ -267,7 +286,8 @@
     transition-duration: 0.01ms !important;
   }
 
-  #caustics {
+  #caustics,
+  #viz {
     display: none;
   }
 }
