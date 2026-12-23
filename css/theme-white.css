@@ -633,3 +633,33 @@
 :root[data-theme="white"].fx-auto-low .np-photo.is-on {
   opacity: 0.48;
 }
+
+/* online AI + phone library surfaces on White theme */
+:root[data-theme="white"] .online-chip,
+:root[data-theme="white"] .online-loading,
+:root[data-theme="white"] .online-local-row,
+:root[data-theme="white"] .online-track,
+:root[data-theme="white"] .web-item {
+  background: rgba(255, 255, 255, 0.58);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="white"] .online-answer {
+  background: color-mix(in srgb, var(--accent) 7%, rgba(255, 255, 255, 0.62));
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+:root[data-theme="white"] .online-answer.is-fallback {
+  background: rgba(255, 255, 255, 0.58);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="white"] .online-status.is-off {
+  background: rgba(255, 255, 255, 0.58);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+:root[data-theme="white"] .native-strip {
+  background: rgba(255, 255, 255, 0.58);
+  border-color: rgba(255, 255, 255, 0.9);
+}

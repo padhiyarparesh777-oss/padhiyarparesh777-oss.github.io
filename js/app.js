@@ -5,6 +5,8 @@ import { initPhotos, onPhotosChanged } from "./photos.js";
 import { enrichSongMetadata } from "./library.js";
 import { initPlayer, restoreLast } from "./player.js";
 import { initVisuals } from "./visuals.js";
+import { initNative, autoSyncNative } from "./native.js";
+import { initOnline } from "./online.js";
 import { initUI } from "./ui.js";
 
 function showFatal() {
@@ -43,7 +45,9 @@ async function boot() {
   on("photos", onPhotosChanged);
   initPlayer();
   initVisuals();
+  initNative();
   initUI();
+  initOnline();
 
   if (state.songs.length) {
     try {
@@ -57,6 +61,19 @@ async function boot() {
 
   document.documentElement.classList.add("is-ready");
   registerServiceWorker();
+
+  // Android app: ask for music access on first launch, then auto-import phone songs.
+  // After "Reset all data" we pause this once so the onboarding screen can show first.
+  let skipNativeSync = false;
+  try {
+    skipNativeSync = sessionStorage.getItem("reet:skipNativeSync") === "1";
+    if (skipNativeSync) sessionStorage.removeItem("reet:skipNativeSync");
+  } catch {
+    /* storage may be unavailable */
+  }
+  if (!skipNativeSync) {
+    autoSyncNative().catch((err) => console.warn("[native] auto-sync failed", err));
+  }
 }
 
 boot();

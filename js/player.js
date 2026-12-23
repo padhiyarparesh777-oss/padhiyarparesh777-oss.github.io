@@ -10,6 +10,7 @@ import {
   trimHistory,
 } from "./store.js";
 import { getSongBlob, getArtUrl } from "./library.js";
+import { isNativeSong, nativeAudioUrl } from "./native.js";
 import { onTrack as photosOnTrack } from "./photos.js";
 import {
   noteSkip,
@@ -81,7 +82,11 @@ export function initPlayer() {
   audio.addEventListener("error", () => {
     if (!currentSong) return;
     console.warn("Audio error", audio.error);
-    emit("toast", { text: `Could not play ${currentSong.title}` });
+    emit("toast", {
+      text: isNativeSong(currentSong)
+        ? `Could not play ${currentSong.title} — file moved or unsupported`
+        : `Could not play ${currentSong.title}`,
+    });
   });
 
   if ("mediaSession" in navigator) {
@@ -297,16 +302,26 @@ export async function loadCurrent(autoplay, opts = {}) {
 
   emit("player:track-pending", song);
 
-  const blob = await getSongBlob(song.id);
-  if (token !== loadToken) return;
-  if (!blob) {
-    emit("toast", { text: "Audio file missing — re-import this song" });
-    return;
+  let sourceUrl = "";
+  if (isNativeSong(song)) {
+    if (token !== loadToken) return;
+    if (currentUrl) {
+      URL.revokeObjectURL(currentUrl);
+      currentUrl = "";
+    }
+    sourceUrl = nativeAudioUrl(song.mediaId);
+  } else {
+    const blob = await getSongBlob(song.id);
+    if (token !== loadToken) return;
+    if (!blob) {
+      emit("toast", { text: "Audio file missing — re-import this song" });
+      return;
+    }
+    if (currentUrl) URL.revokeObjectURL(currentUrl);
+    currentUrl = URL.createObjectURL(blob);
+    sourceUrl = currentUrl;
   }
-
-  if (currentUrl) URL.revokeObjectURL(currentUrl);
-  currentUrl = URL.createObjectURL(blob);
-  audio.src = currentUrl;
+  audio.src = sourceUrl;
   audio.currentTime = 0;
 
   // Restoring the last session should not inflate play counts or history.

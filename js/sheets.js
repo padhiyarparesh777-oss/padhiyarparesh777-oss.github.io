@@ -13,6 +13,7 @@ import {
   deletePhoto,
 } from "./store.js";
 import { getPhotoFull, forgetPhotoUrls } from "./library.js";
+import { blockNativeSong } from "./native.js";
 import { getCurrent, addToQueue } from "./player.js";
 import {
   manualNext,
@@ -349,7 +350,8 @@ registerActions({
           <div><span>Duration</span><b>${Math.round(song.duration || 0)} sec</b></div>
           <div><span>Plays</span><b>${song.playCount || 0}</b></div>
           <div><span>File</span><b>${esc(song.fileName || "—")}</b></div>
-          <div><span>Size</span><b>${(song.size / 1048576).toFixed(1)} MB</b></div>
+          <div><span>Size</span><b>${((Number(song.size) || 0) / 1048576).toFixed(1)} MB</b></div>
+          ${song.native ? `<div><span>Source</span><b>This phone · auto-imported</b></div>` : ""}
           <div><span>Added</span><b>${new Date(song.addedAt).toLocaleDateString()}</b></div>
         </div>`,
     });
@@ -368,12 +370,15 @@ registerActions({
     closeSheet();
     const ok = await confirmDialog(
       `Remove “${song.title}”?`,
-      "The song is deleted from Reet Music. Your original file on the phone is not touched.",
+      song.native
+        ? "The song is removed from Reet Music. Your file stays on your phone and won't be auto-imported again (you can restore ignored songs in Settings)."
+        : "The song is deleted from Reet Music. Your original file on the phone is not touched.",
       "Remove song"
     );
     if (!ok) return;
+    if (song.native) await blockNativeSong(song);
     await deleteSong(ds.id);
-    toast("Removed from library");
+    toast(song.native ? "Removed · file kept on phone" : "Removed from library");
   },
   "toggle-membership": (ds) => toggleMembership(ds),
   "new-playlist": async (ds) => {

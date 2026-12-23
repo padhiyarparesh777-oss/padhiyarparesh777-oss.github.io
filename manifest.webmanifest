@@ -1,7 +1,7 @@
 {
   "name": "Reet Music",
   "short_name": "Reet Music",
-  "description": "A water-clear music player where every song brings a new photo. Your songs, photos and playlists stay on your device.",
+  "description": "A water-clear music player where every song brings a new photo. Auto-import phone songs, enjoy a private on-device Reet AI and optional online music/web search.",
   "id": "./",
   "start_url": "./index.html",
   "scope": "./",

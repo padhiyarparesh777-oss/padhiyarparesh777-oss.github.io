@@ -39,6 +39,23 @@ import {
   isDriveOn,
 } from "./ai.js";
 import { currentPhotoInfo } from "./photos.js";
+import {
+  nativeStatusText,
+  nativeActionForPermission,
+  nativeActionLabel,
+  userSyncNative,
+  unblockNativeSongs,
+  requestPhoneAccess,
+  autoSyncNative,
+  openNativeSettings,
+  resetNativeState,
+} from "./native.js";
+import {
+  QUICK_PROMPTS,
+  askOnline,
+  toggleOnlinePreview,
+  stopOnlinePreview,
+} from "./online.js";
 import { openPlaylistMenu, openAddSongs } from "./sheets.js";
 import {
   ui,
@@ -218,6 +235,7 @@ function playlistCardHTML(pl) {
 function onboardingHTML() {
   const songs = state.songs.length;
   const photos = state.photos.length;
+  const native = state.native.available;
   return `<div class="onboard">
     <div class="onboard-hero glass">
       <div class="onboard-logo">R</div>
@@ -225,14 +243,25 @@ function onboardingHTML() {
       <p>A water-clear music player. Every song change brings a fresh photo and a fresh mood — all kept privately on this phone.</p>
     </div>
     <div class="onboard-steps">
-      <button class="import-card glass" data-action="import-songs">
+      ${
+        native
+          ? `<button class="import-card glass" data-action="${nativeActionForPermission()}">
+        <span class="import-ico">${icon("library")}</span>
+        <span class="import-main">
+          <h3>Auto-import your phone songs</h3>
+          <p>${esc(nativeStatusText())} — MP3, M4A, FLAC, WAV and more</p>
+        </span>
+        <span class="import-count${songs ? "" : " is-zero"}">${songs ? `${songs} added` : esc(nativeActionLabel())}</span>
+      </button>`
+          : `<button class="import-card glass" data-action="import-songs">
         <span class="import-ico">${icon("library")}</span>
         <span class="import-main">
           <h3>Import your songs</h3>
           <p>MP3, M4A, FLAC, WAV — pick as many as you like</p>
         </span>
         <span class="import-count${songs ? "" : " is-zero"}">${songs ? `${songs} added` : "Add"}</span>
-      </button>
+      </button>`
+      }
       <button class="import-card glass" data-action="import-photos">
         <span class="import-ico">${icon("image-plus")}</span>
         <span class="import-main">
@@ -395,6 +424,20 @@ function filteredSongs() {
   return list;
 }
 
+function nativeStripHTML() {
+  if (!state.native.available) return "";
+  const n = state.native;
+  const disabled = n.scanning || n.permission === "asking";
+  return `<div class="native-strip glass-soft" id="nativeStrip">
+    ${icon("library")}
+    <div class="ns-txt">
+      <b>${esc(nativeStatusText())}</b>
+      Phone songs stream from your library — nothing is copied into the app.
+    </div>
+    <button class="ns-btn" data-action="${nativeActionForPermission()}" ${disabled ? "disabled" : ""}>${esc(nativeActionLabel())}</button>
+  </div>`;
+}
+
 function renderLibrary() {
   const chips = [
     ["all", "All", "queue"],
@@ -410,6 +453,7 @@ function renderLibrary() {
       </div>
       <button class="icon-btn" data-action="import-songs" aria-label="Import songs">${icon("plus")}</button>
     </div>
+    ${nativeStripHTML()}
     <div class="search-wrap">
       <div class="field">
         ${icon("search")}
@@ -481,19 +525,156 @@ function driveMoodChipsHTML() {
   ).join("");
 }
 
+function answerHTML(text) {
+  return esc(text)
+    .replace(/^#{1,6}\s+(.+)$/gm, "<strong>$1</strong>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+}
+
+function onlineCardHTML() {
+  const enabled = state.settings.aiOnline !== false;
+  const o = state.online;
+  const searching = o.status === "searching";
+  const onlineNow = o.online !== false && (typeof navigator === "undefined" || navigator.onLine !== false);
+  const local = Array.isArray(o.local) ? o.local : [];
+  const tracks = Array.isArray(o.tracks) ? o.tracks : [];
+  const pages = Array.isArray(o.pages) ? o.pages : [];
+
+  if (!enabled) {
+    return `<section class="online-card glass" id="aiOnline">
+      <div class="online-head">
+        <span class="online-ico">${icon("globe")}</span>
+        <div class="online-copy">
+          <h2>Ask Reet AI</h2>
+          <p>Online search and web answers are switched off.</p>
+        </div>
+        <span class="online-status is-off">${icon("lock")} Off</span>
+      </div>
+      <button class="btn btn-glass" style="margin-top:12px;width:100%" data-action="toggle-ai-online">${icon("globe")} Turn on online search</button>
+      <p class="online-note">${icon("info")} On-device AI (Drive Mode, Moods, By Year, Taste) keeps working without internet.</p>
+    </section>`;
+  }
+
+  const chips = QUICK_PROMPTS.map(
+    (q) =>
+      `<button type="button" class="online-chip" data-action="online-prompt" data-query="${esc(q)}">${esc(q)}</button>`
+  ).join("");
+
+  let result = "";
+  if (searching) {
+    result = `<div class="online-result">
+      <div class="online-loading">${icon("refresh", "spin")} Searching songs, Wikipedia and Reet AI…</div>
+    </div>`;
+  } else if (o.status === "done") {
+    const sections = [];
+    if (o.answer) {
+      const srcLabel = o.answerSource === "ai" ? "Online AI + live search" : onlineNow ? "Live search summary" : "Offline";
+      sections.push(`<div class="online-answer${o.answerSource === "ai" ? "" : " is-fallback"}" id="onlineAnswer">
+        <div class="oa-head"><span>${icon("sparkle")} Reet AI</span><span>${esc(srcLabel)}</span></div>
+        <div class="oa-body">${answerHTML(o.answer)}</div>
+      </div>`);
+    }
+    if (local.length) {
+      sections.push(`<div class="online-block" id="onlineLocal">
+        <div class="online-sub">${icon("library")} In your library</div>
+        <div class="online-local-list">
+          ${local
+            .map(
+              (s) => `<button class="online-local-row" data-action="online-play-local" data-id="${s.id}">
+                <span class="ol-ico">${icon("note")}</span>
+                <span class="ol-main"><b>${esc(s.title)}</b><span>${esc(s.artist)}${s.album ? ` · ${esc(s.album)}` : ""}</span></span>
+                <span class="ol-play">${icon("play")}</span>
+              </button>`
+            )
+            .join("")}
+        </div>
+      </div>`);
+    }
+    if (tracks.length) {
+      sections.push(`<div class="online-block" id="onlineTracks">
+        <div class="online-sub">${icon("disc")} Songs found online · 30s preview</div>
+        <div class="online-tracks">
+          ${tracks
+            .map((t) => {
+              const isOn = o.previewId === String(t.id) && o.previewPlaying;
+              const art = t.art ? ` style="background-image:url('${esc(t.art)}')"` : "";
+              const meta = [t.artist, t.album, t.year].filter(Boolean).join(" · ");
+              return `<div class="online-track" data-track-id="${esc(t.id)}">
+                <span class="ot-art"${art}></span>
+                <span class="ot-main"><b>${esc(t.title)}</b><span>${esc(meta || "Unknown artist")}</span></span>
+                <button class="ot-play${isOn ? " is-on" : ""}" data-action="online-preview" data-id="${esc(t.id)}" aria-label="${isOn ? "Pause preview" : "Play 30 second preview"}" ${t.preview ? "" : "disabled"}>${icon(isOn ? "pause" : "play")}</button>
+                ${t.url ? `<a class="ot-link" href="${esc(t.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open in Apple Music">${icon("external")}</a>` : ""}
+              </div>`;
+            })
+            .join("")}
+        </div>
+      </div>`);
+    }
+    if (pages.length) {
+      sections.push(`<div class="online-block" id="onlineWeb">
+        <div class="online-sub">${icon("globe")} From the web</div>
+        <div class="online-web">
+          ${pages
+            .map((p) => {
+              const thumb = p.thumb ? `<span class="web-thumb" style="background-image:url('${esc(p.thumb)}')"></span>` : "";
+              return `<a class="web-item" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">
+                ${thumb}
+                <span class="web-main">
+                  <span class="web-title">${esc(p.title)} ${icon("external")}</span>
+                  <p>${esc(p.extract)}</p>
+                </span>
+              </a>`;
+            })
+            .join("")}
+        </div>
+      </div>`);
+    }
+    result = `<div class="online-result">${sections.join("")}</div>`;
+  }
+
+  const statusHTML = searching
+    ? `<span class="online-status">${icon("refresh", "spin")} Searching</span>`
+    : onlineNow
+      ? `<span class="online-status">${icon("globe")} Online</span>`
+      : `<span class="online-status is-off">${icon("lock")} Offline</span>`;
+
+  return `<section class="online-card glass" id="aiOnline">
+    <div class="online-head">
+      <span class="online-ico">${icon("globe")}</span>
+      <div class="online-copy">
+        <h2>Ask Reet AI</h2>
+        <p>Search songs, artists and the web · answers in English or Hinglish</p>
+      </div>
+      ${statusHTML}
+    </div>
+    <form class="online-form" data-online-form onsubmit="return false">
+      <label class="field" for="aiQuery">
+        ${icon("search")}
+        <input id="aiQuery" type="search" autocomplete="off" maxlength="200" placeholder="Ask for songs or any question…" value="${esc(o.query || "")}" aria-label="Ask Reet AI online">
+      </label>
+      <button type="button" class="btn btn-primary online-ask" data-action="online-ask" ${searching ? "disabled" : ""}>${icon("send")} ${searching ? "Searching…" : "Ask"}</button>
+    </form>
+    <div class="online-chips">${chips}</div>
+    ${result}
+    <p class="online-note">${icon("lock")} Only when you ask, Reet AI searches Apple Music, Wikipedia and a free AI service. Your library and listening history never leave this device.</p>
+  </section>`;
+}
+
 function renderAI() {
   const songs = state.songs;
   const head = `
     <div class="page-head">
       <div>
         <h1>Reet AI</h1>
-        <p>Free on-device music agent · private, works offline</p>
+        <p>On-device music brain + online search · private by design</p>
       </div>
-      <span class="ai-badge glass-soft" title="No account, no API key, no network">${icon("sparkle")} On-device</span>
+      <span class="ai-badge glass-soft" title="On-device AI, plus optional online search when you ask">${icon("sparkle")} On-device + Online</span>
     </div>`;
+  const onlineCard = onlineCardHTML();
 
   if (!songs.length) {
     return `${head}
+      ${onlineCard}
       ${emptyState({
         icon: "ai",
         title: "Reet AI has nothing to listen to yet",
@@ -593,6 +774,7 @@ function renderAI() {
   }).join("");
 
   return `${head}
+    ${onlineCard}
     ${driveCard}
     ${tasteCard}
 
@@ -815,11 +997,19 @@ function renderSettings() {
         </span>
         <div class="drive-moods" style="width:100%;margin-top:4px">${driveMoodChipsHTML()}</div>
       </div>
+      <div class="setting-row">
+        <span class="setting-ico">${icon("globe")}</span>
+        <span class="setting-main">
+          <span class="setting-title">Online search &amp; AI</span>
+          <span class="setting-sub">Search songs, Wikipedia and the web when you ask · off = fully offline</span>
+        </span>
+        <button class="switch" role="switch" aria-checked="${s.aiOnline !== false}" aria-label="Online search and AI" data-action="toggle-ai-online"></button>
+      </div>
       ${settingButton({ ico: "ai", title: "Open Reet AI", sub: "Most Played · By Year · Moods · taste profile", action: "open-ai" })}
       <div class="setting-row">
         <span class="setting-ico">${icon("info")}</span>
         <span class="setting-main">
-          <span class="setting-sub">Reet AI runs fully on this device: no account, no API key, no network calls. It reads titles, albums, years and genres, and learns from your plays, favourites and skips.</span>
+          <span class="setting-sub">Reet AI's core stays on this device: Most Played, By Year, Moods, Taste and Drive Mode work offline with no account or API key. Online search only runs when you tap Ask or a quick prompt.</span>
         </span>
       </div>
     </div>
@@ -852,8 +1042,30 @@ function renderSettings() {
     </div>
 
     <div class="group-label">Library &amp; storage</div>
-    <div class="settings-group glass">
-      ${settingButton({ ico: "library", title: "Import songs", sub: "MP3, M4A, FLAC, WAV — stored on this device", action: "import-songs" })}
+    <div class="settings-group glass" id="settingsLibrary">
+      ${
+        state.native.available
+          ? `<div class="setting-row" id="nativeSettingRow">
+        <span class="setting-ico">${icon("library")}</span>
+        <span class="setting-main">
+          <span class="setting-title">Phone songs · auto-import</span>
+          <span class="setting-sub">${esc(nativeStatusText())}</span>
+        </span>
+        <button class="ns-btn" data-action="${nativeActionForPermission()}" ${state.native.scanning || state.native.permission === "asking" ? "disabled" : ""}>${esc(nativeActionLabel())}</button>
+      </div>
+      ${
+        state.native.blockedCount > 0
+          ? settingButton({
+              ico: "refresh",
+              title: "Restore ignored phone songs",
+              sub: `${state.native.blockedCount} removed from Reet Music · your files are still on the phone`,
+              action: "native-unblock",
+            })
+          : ""
+      }
+      ${settingButton({ ico: "folder", title: "Import songs from file picker", sub: "MP3, M4A, FLAC, WAV — copied into Reet Music", action: "import-songs" })}`
+          : settingButton({ ico: "library", title: "Import songs", sub: "MP3, M4A, FLAC, WAV — stored on this device", action: "import-songs" })
+      }
       ${settingButton({ ico: "image-plus", title: "Import photos", sub: `${state.photos.length} of ${photoLimit()} photos used`, action: "import-photos" })}
       ${!hasDemo ? settingButton({ ico: "sparkle", title: "Load demo library", sub: "4 ambient songs + 10 photos to try the app", action: "demo" }) : ""}
       <div class="setting-row">
@@ -869,7 +1081,7 @@ function renderSettings() {
     <div class="about-card glass">
       <div class="logo">R</div>
       <h3>Reet Music</h3>
-      <p>Version 1.2 · A water-clear music player where every song brings a new photo. No accounts, no cloud, no tracking — everything stays on this device.</p>
+      <p>Version 1.3 · A water-clear music player where every song brings a new photo. No accounts, no cloud, no tracking — your library stays on this device; Reet AI goes online only when you ask.</p>
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px">
         ${isAppShell() ? "" : `<button class="btn btn-glass" data-action="install-app">${icon("download")} Install app</button>`}
         <button class="btn btn-danger" data-action="reset-data">${icon("trash")} Reset all data</button>
@@ -979,6 +1191,7 @@ async function completeOnboarding() {
   requestPersistence();
   if (state.songs.length) toast("Welcome to Reet Music");
   renderRoute();
+  if (state.native.available) autoSyncNative().catch(() => {});
 }
 
 function playlistSongs(playlist) {
@@ -1147,7 +1360,13 @@ registerActions({
       "Reset everything"
     );
     if (!ok) return;
+    resetNativeState();
     await resetEverything();
+    try {
+      sessionStorage.setItem("reet:skipNativeSync", "1");
+    } catch {
+      /* ignored */
+    }
     toast("All data cleared");
     setTimeout(() => {
       location.hash = "#home";
@@ -1184,6 +1403,56 @@ registerActions({
   "eq-preset": (ds) => {
     setEqPreset(ds.preset);
     refreshEqUI();
+  },
+  "native-allow": () => {
+    requestPhoneAccess().catch(() => {});
+  },
+  "native-sync": () => {
+    userSyncNative().catch(() => {});
+  },
+  "native-open-settings": () => openNativeSettings(),
+  "native-unblock": () => {
+    unblockNativeSongs().catch(() => {});
+  },
+  "toggle-ai-online": async (ds, el) => {
+    const next = state.settings.aiOnline === false;
+    el?.setAttribute("aria-checked", String(next));
+    if (!next) stopOnlinePreview({ silent: true });
+    await setSetting("aiOnline", next);
+    if (state.view === "ai") refreshView();
+    toast(next ? "Online search on" : "Online search off · Reet AI stays on-device");
+  },
+  "online-ask": (ds, el) => {
+    const form = el?.closest?.(".online-form");
+    const input = form?.querySelector("#aiQuery") || $("#aiQuery");
+    const query = String(input?.value || state.online.query || "").trim();
+    if (!query) {
+      toast("Type a song, artist or question first");
+      input?.focus?.();
+      return;
+    }
+    if (state.settings.aiOnline === false) {
+      toast("Turn on Online search in Settings first");
+      return;
+    }
+    askOnline(query).catch(() => {});
+  },
+  "online-prompt": (ds) => {
+    if (state.settings.aiOnline === false) {
+      toast("Turn on Online search in Settings first");
+      return;
+    }
+    askOnline(ds.query || "").catch(() => {});
+  },
+  "online-preview": (ds) => {
+    toggleOnlinePreview(ds.id);
+  },
+  "online-play-local": async (ds) => {
+    const ids = (state.online.local || []).map((s) => s.id);
+    if (!ids.length) return;
+    const first = ids.includes(ds.id) ? ds.id : ids[0];
+    stopOnlinePreview({ silent: true });
+    await playNow(first, ids, "Reet AI · Search");
   },
   theme: (ds) => {
     const value = ds.value === "white" ? "white" : "midnight";

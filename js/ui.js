@@ -306,6 +306,12 @@ function onKeyDown(event) {
     return;
   }
 
+  if (event.key === "Enter" && event.target instanceof Element && event.target.id === "aiQuery") {
+    event.preventDefault();
+    runAction("online-ask", {}, event.target.closest(".online-form"));
+    return;
+  }
+
   if (isTyping(event.target) || ui.dialogResolve) return;
 
   const target = event.target instanceof Element ? event.target : null;
@@ -399,6 +405,25 @@ function syncFavUI(song) {
 function bindBus() {
   on("library", scheduleRoute);
   on("playlists", scheduleRoute);
+
+  on("native", () => {
+    const active = document.activeElement;
+    // Don't wipe a query the user is still typing when a background sync finishes.
+    if (active instanceof Element && (active.id === "aiQuery" || active.id === "libSearch")) return;
+    if (
+      !state.settings.onboarded ||
+      state.view === "home" ||
+      state.view === "library" ||
+      state.view === "ai" ||
+      state.view === "settings"
+    ) {
+      scheduleRoute();
+    }
+  });
+
+  on("online", () => {
+    if (state.view === "ai" && !ui.sheetType) scheduleRoute();
+  });
 
   on("photos", () => {
     scheduleRoute();

@@ -9,6 +9,7 @@ import {
   photoById,
 } from "./store.js";
 import { readTags, parseFilename } from "./tags.js";
+import { getNativeArtUrl, isNativeSong } from "./native.js";
 import { uid, cachedUrl, revokeCachedUrl, shuffleArray, normalizeYear, yearFromText } from "./util.js";
 
 const MAX_PHOTOS = 300;
@@ -109,7 +110,13 @@ export async function importSongs(fileList, opts = {}) {
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
     const sig = `${file.name}|${file.size}`;
-    if (state.songs.some((s) => s.sig === sig)) {
+    if (
+      state.songs.some(
+        (s) =>
+          s.sig === sig ||
+          (s.native === true && s.fileName === file.name && Number(s.size) === file.size)
+      )
+    ) {
       skipped++;
       setImporting({
         type: "songs",
@@ -159,7 +166,7 @@ export async function importSongs(fileList, opts = {}) {
 let enriching = null;
 
 export function songsNeedingEnrichment() {
-  return state.songs.filter((s) => !s.tagScanned && (s.year == null || !s.genre));
+  return state.songs.filter((s) => !s.native && !s.tagScanned && (s.year == null || !s.genre));
 }
 
 export function enrichSongMetadata() {
@@ -425,6 +432,12 @@ export async function seedDemo() {
 
 export async function getArtUrl(songId) {
   if (artUrls.has(songId)) return artUrls.get(songId);
+  const song = songById(songId);
+  if (isNativeSong(song)) {
+    const nativeUrl = await getNativeArtUrl(song);
+    if (nativeUrl) artUrls.set(songId, nativeUrl);
+    return nativeUrl || "";
+  }
   const row = await dbGet("songArt", songId);
   if (!row?.blob) return "";
   const url = cachedUrl(`art:${songId}`, row.blob);

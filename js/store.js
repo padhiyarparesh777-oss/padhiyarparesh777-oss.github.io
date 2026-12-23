@@ -93,6 +93,37 @@ export const DEFAULT_SETTINGS = {
   view: "home",
   driveMode: false,
   driveMoods: ["old", "sad"],
+  nativePermissionAsked: false,
+  nativeBlocked: [],
+  aiOnline: true,
+};
+
+export const ONLINE_AI_DEFAULT = {
+  query: "",
+  status: "idle",
+  answer: "",
+  answerSource: "",
+  tracks: [],
+  pages: [],
+  local: [],
+  error: "",
+  online: true,
+  previewId: "",
+  previewPlaying: false,
+};
+
+export const NATIVE_DEFAULT = {
+  available: false,
+  permission: "unavailable",
+  scanning: false,
+  total: 0,
+  scanned: 0,
+  added: 0,
+  updated: 0,
+  removed: 0,
+  lastScanAt: 0,
+  error: "",
+  blockedCount: 0,
 };
 
 export const state = {
@@ -106,6 +137,8 @@ export const state = {
   search: "",
   sort: "added",
   importing: null,
+  native: { ...NATIVE_DEFAULT },
+  online: { ...ONLINE_AI_DEFAULT },
 };
 
 /* tiny event bus */
@@ -309,6 +342,12 @@ export async function resetEverything() {
   state.photos = [];
   state.playlists = [];
   state.settings = { ...DEFAULT_SETTINGS };
+  const keepNative = {
+    available: state.native.available,
+    permission: state.native.permission,
+  };
+  state.native = { ...NATIVE_DEFAULT, ...keepNative };
+  state.online = { ...ONLINE_AI_DEFAULT };
   applyTheme();
   emit("library");
   emit("photos");
