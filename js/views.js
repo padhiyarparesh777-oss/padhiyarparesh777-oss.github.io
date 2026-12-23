@@ -525,6 +525,12 @@ function driveMoodChipsHTML() {
   ).join("");
 }
 
+function cssUrl(url) {
+  const s = String(url || "").trim();
+  if (!/^https:\/\//i.test(s)) return "";
+  return s.replace(/[\s"'()\\<>]/g, (ch) => `%${ch.charCodeAt(0).toString(16).padStart(2, "0").toUpperCase()}`);
+}
+
 function answerHTML(text) {
   return esc(text)
     .replace(/^#{1,6}\s+(.+)$/gm, "<strong>$1</strong>")
@@ -597,7 +603,8 @@ function onlineCardHTML() {
           ${tracks
             .map((t) => {
               const isOn = o.previewId === String(t.id) && o.previewPlaying;
-              const art = t.art ? ` style="background-image:url('${esc(t.art)}')"` : "";
+              const artSrc = cssUrl(t.art);
+              const art = artSrc ? ` style="background-image:url('${artSrc}')"` : "";
               const meta = [t.artist, t.album, t.year].filter(Boolean).join(" · ");
               return `<div class="online-track" data-track-id="${esc(t.id)}">
                 <span class="ot-art"${art}></span>
@@ -616,7 +623,8 @@ function onlineCardHTML() {
         <div class="online-web">
           ${pages
             .map((p) => {
-              const thumb = p.thumb ? `<span class="web-thumb" style="background-image:url('${esc(p.thumb)}')"></span>` : "";
+              const thumbSrc = cssUrl(p.thumb);
+              const thumb = thumbSrc ? `<span class="web-thumb" style="background-image:url('${thumbSrc}')"></span>` : "";
               return `<a class="web-item" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">
                 ${thumb}
                 <span class="web-main">
